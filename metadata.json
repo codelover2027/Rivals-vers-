@@ -1,0 +1,6 @@
+{
+  "name": "Blox Rivals: Build & Duel",
+  "description": "Fast-paced Roblox-inspired 3D arena shooter where players build tactical cover, ramps, and bounce pads while battling skilled AI rivals in competitive 1v1 and FFA arenas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

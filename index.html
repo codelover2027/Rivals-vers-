@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#020617" />
+    <title>Xzalia Elvis: Build &amp; Duel</title>
+    <meta name="description" content="Fast-paced block-style 3D tactical arena shooter where players build cover, ramps, and bounce pads, unleash Gojo & Sukuna powers, and duel AI rivals across 6 biomes." />
+    <meta property="og:title" content="Xzalia Elvis: Build &amp; Duel" />
+    <meta property="og:description" content="Fast-paced block-style 3D tactical arena shooter where players build cover, ramps, and bounce pads, unleash Gojo & Sukuna powers, and duel AI rivals across 6 biomes." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body style="margin:0;background:#020617;color:#f8fafc;overflow:hidden;">
+    <div id="root">
+      <div
+        style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 35%, #0f172a 0%, #020617 75%);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;"
+      >
+        <div
+          style="width:44px;height:44px;border-radius:50%;border:3px solid rgba(56,189,248,0.2);border-top-color:#38bdf8;animation:xzSpin 0.8s linear infinite;"
+        ></div>
+        <div style="font-size:18px;font-weight:900;letter-spacing:0.18em;color:#f8fafc;">
+          XZALIA <span style="color:#38bdf8;">ELVIS</span>
+        </div>
+        <div style="font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:#94a3b8;">
+          Loading 3D Arena Engine...
+        </div>
+      </div>
+      <style>
+        @keyframes xzSpin { to { transform: rotate(360deg); } }
+      </style>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

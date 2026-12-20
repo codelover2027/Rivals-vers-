@@ -1,0 +1,501 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // PRIMITIVES & IDENTITY HELPERS
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'magymaina2013@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // =========================================================================
+    // VALIDATION BLUEPRINTS
+    // =========================================================================
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == adminUid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.role in ['owner', 'admin'] &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidPublicPlayerProfile(data, playerUid) {
+      return data.keys().hasAll([
+          'uid', 'username', 'role', 'avatarColor', 'headgear', 'title',
+          'level', 'xp', 'wins', 'kills', 'studs', 'rankPoints',
+          'unlockedRankIndex', 'isPowerLocked', 'equippedBiome',
+          'isPublicProfile', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'username', 'role', 'avatarColor', 'headgear', 'title',
+          'level', 'xp', 'wins', 'kills', 'studs', 'rankPoints',
+          'unlockedRankIndex', 'elementalPower', 'isPowerLocked',
+          'serverRole', 'equippedBadgeId', 'equippedBiome', 'avatarUrl',
+          'isPublicProfile', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == playerUid &&
+        data.username is string && data.username.size() >= 3 && data.username.size() <= 20 &&
+        data.username.matches('^[a-zA-Z0-9_ \\-]+$') &&
+        data.role in ['owner', 'admin', 'player'] &&
+        data.avatarColor is string && data.avatarColor.size() == 7 &&
+        data.avatarColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.headgear in ['none', 'headphones', 'headband', 'fedora', 'crown', 'helmet'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 48 &&
+        data.level is int && data.level >= 1 && data.level <= 999 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+        data.wins is int && data.wins >= 0 && data.wins <= 1000000 &&
+        data.kills is int && data.kills >= 0 && data.kills <= 1000000 &&
+        data.studs is int && data.studs >= 0 && data.studs <= 10000000 &&
+        data.rankPoints is int && data.rankPoints >= 0 && data.rankPoints <= 1000000 &&
+        data.unlockedRankIndex is int && data.unlockedRankIndex >= 0 && data.unlockedRankIndex <= 8 &&
+        (!('elementalPower' in data) || (data.elementalPower is string && data.elementalPower.size() <= 24)) &&
+        data.isPowerLocked is bool &&
+        (!('serverRole' in data) || (data.serverRole is string && data.serverRole.size() <= 32)) &&
+        (!('equippedBadgeId' in data) || (data.equippedBadgeId is string && data.equippedBadgeId.size() <= 40)) &&
+        data.equippedBiome in ['cyber', 'lava', 'frost', 'desert', 'training'] &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 512)) &&
+        data.isPublicProfile is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivatePlayerSave(data, playerUid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'unlockedBadges', 'dailyChallengesDate',
+          'dailyRerollsUsed', 'dailyChallenges', 'mobileMode',
+          'cameraMode', 'muted', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'unlockedBadges', 'dailyChallengesDate',
+          'dailyRerollsUsed', 'dailyChallenges', 'mobileMode',
+          'cameraMode', 'muted', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == playerUid &&
+        data.email is string && data.email.size() <= 180 &&
+        data.unlockedBadges is list && data.unlockedBadges.size() <= 16 &&
+        (data.unlockedBadges.size() == 0 || (data.unlockedBadges[0] is string && data.unlockedBadges[0].size() <= 40)) &&
+        data.dailyChallengesDate is string && data.dailyChallengesDate.size() <= 16 &&
+        data.dailyRerollsUsed is int && data.dailyRerollsUsed >= 0 && data.dailyRerollsUsed <= 100 &&
+        data.dailyChallenges is list && data.dailyChallenges.size() <= 3 &&
+        (
+          data.dailyChallenges.size() == 0 ||
+          (
+            data.dailyChallenges[0] is map &&
+            data.dailyChallenges[0].keys().hasOnly([
+              'id', 'type', 'title', 'description', 'targetCount',
+              'currentCount', 'completed', 'claimed', 'rewardRankPoints',
+              'rewardStuds', 'rewardBadgeId', 'difficulty', 'dateKey'
+            ])
+          )
+        ) &&
+        data.mobileMode is bool &&
+        data.cameraMode in ['fps', 'tps'] &&
+        data.muted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServerState(data, serverId) {
+      return data.keys().hasAll([
+          'serverId', 'name', 'motd', 'tickRate', 'maxPlayers',
+          'activeBiome', 'activeMode', 'ownerUid', 'totalMatchesPlayed',
+          'isListed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'serverId', 'name', 'motd', 'tickRate', 'maxPlayers',
+          'activeBiome', 'activeMode', 'ownerUid', 'totalMatchesPlayed',
+          'isListed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.serverId) &&
+        data.serverId == serverId &&
+        data.serverId.size() <= 64 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 64 &&
+        data.motd is string && data.motd.size() <= 200 &&
+        data.tickRate is int && data.tickRate >= 20 && data.tickRate <= 128 &&
+        data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 64 &&
+        data.activeBiome in ['cyber', 'lava', 'frost', 'desert', 'training'] &&
+        data.activeMode in ['1v1', 'ffa', 'extended', 'training', 'sandbox'] &&
+        isValidId(data.ownerUid) &&
+        data.totalMatchesPlayed is int && data.totalMatchesPlayed >= 0 && data.totalMatchesPlayed <= 10000000 &&
+        data.isListed is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMatchRecord(data, serverId, matchId) {
+      return data.keys().hasAll([
+          'matchId', 'serverId', 'hostUid', 'hostName', 'mode', 'biome',
+          'winnerName', 'isVictory', 'playerScore', 'rivalScore',
+          'durationSec', 'combatantCount', 'isPublicMatch', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'matchId', 'serverId', 'hostUid', 'hostName', 'mode', 'biome',
+          'winnerName', 'isVictory', 'playerScore', 'rivalScore',
+          'durationSec', 'combatantCount', 'isPublicMatch', 'createdAt'
+        ]) &&
+        isValidId(data.matchId) &&
+        data.matchId == matchId &&
+        isValidId(data.serverId) &&
+        data.serverId == serverId &&
+        isValidId(data.hostUid) &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24 &&
+        data.mode in ['1v1', 'ffa', 'extended', 'training', 'sandbox'] &&
+        data.biome in ['cyber', 'lava', 'frost', 'desert', 'training'] &&
+        data.winnerName is string && data.winnerName.size() >= 1 && data.winnerName.size() <= 32 &&
+        data.isVictory is bool &&
+        data.playerScore is int && data.playerScore >= 0 && data.playerScore <= 1000 &&
+        data.rivalScore is int && data.rivalScore >= 0 && data.rivalScore <= 1000 &&
+        data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400 &&
+        data.combatantCount is int && data.combatantCount >= 1 && data.combatantCount <= 32 &&
+        data.isPublicMatch is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidServerAnnouncement(data, serverId, announcementId) {
+      return data.keys().hasAll([
+          'announcementId', 'serverId', 'authorUid', 'authorName',
+          'message', 'priority', 'isPublic', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'announcementId', 'serverId', 'authorUid', 'authorName',
+          'message', 'priority', 'isPublic', 'createdAt'
+        ]) &&
+        isValidId(data.announcementId) &&
+        data.announcementId == announcementId &&
+        isValidId(data.serverId) &&
+        data.serverId == serverId &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 32 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+        data.priority in ['normal', 'event', 'alert'] &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCloudFileMeta(data, fileId) {
+      return data.keys().hasAll([
+          'fileId', 'ownerUid', 'ownerName', 'name', 'folder',
+          'mimeType', 'sizeBytes', 'visibility', 'storageKind',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fileId', 'ownerUid', 'ownerName', 'name', 'folder',
+          'mimeType', 'sizeBytes', 'visibility', 'storageKind',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.fileId) &&
+        data.fileId == fileId &&
+        isValidId(data.ownerUid) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 32 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.folder in ['loadouts', 'arenas', 'replays', 'media', 'scripts', 'general'] &&
+        data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 96 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 8388608 &&
+        data.visibility in ['private', 'public'] &&
+        data.storageKind in ['firestore_text', 'server_vault'] &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCloudFilePayload(data, fileId) {
+      return data.keys().hasAll(['fileId', 'ownerUid', 'content', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['fileId', 'ownerUid', 'content', 'createdAt', 'updatedAt']) &&
+        isValidId(data.fileId) &&
+        data.fileId == fileId &&
+        isValidId(data.ownerUid) &&
+        data.content is string && data.content.size() <= 350000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTIONS & SUBCOLLECTIONS
+    // =========================================================================
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminRecord(incoming(), adminUid) &&
+        incoming().grantedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminRecord(incoming(), adminUid) &&
+        incoming().uid == existing().uid &&
+        incoming().grantedAt == existing().grantedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /players/{playerUid} {
+      allow get: if isSignedIn() && isValidId(playerUid);
+      allow list: if isSignedIn() && (
+        existing().isPublicProfile == true ||
+        existing().uid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(playerUid) &&
+        isValidPublicPlayerProfile(incoming(), playerUid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(playerUid) && incoming().role == 'player')
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(playerUid) &&
+        isValidPublicPlayerProfile(incoming(), playerUid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(playerUid) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'avatarColor', 'headgear', 'title',
+              'level', 'xp', 'wins', 'kills', 'studs', 'rankPoints',
+              'unlockedRankIndex', 'elementalPower', 'isPowerLocked',
+              'serverRole', 'equippedBadgeId', 'equippedBiome', 'avatarUrl',
+              'isPublicProfile', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(playerUid) && isValidId(docId) && (isOwner(playerUid) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(playerUid) || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(playerUid) &&
+          isValidId(docId) &&
+          isValidPrivatePlayerSave(incoming(), playerUid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isOwner(playerUid) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(playerUid) &&
+          isValidId(docId) &&
+          isValidPrivatePlayerSave(incoming(), playerUid) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(playerUid) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'email', 'unlockedBadges', 'dailyChallengesDate',
+                'dailyRerollsUsed', 'dailyChallenges', 'mobileMode',
+                'cameraMode', 'muted', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(playerUid) && isValidId(docId) && (isOwner(playerUid) || isAdmin());
+      }
+    }
+
+    match /servers/{serverId} {
+      allow get: if isSignedIn() && isValidId(serverId);
+      allow list: if isSignedIn() && (existing().isListed == true || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(serverId) &&
+        isValidServerState(incoming(), serverId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || serverId == 'xzalia-central');
+      allow update: if isVerifiedUser() &&
+        isValidId(serverId) &&
+        isValidServerState(incoming(), serverId) &&
+        incoming().serverId == existing().serverId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(existing().ownerUid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'activeBiome', 'activeMode', 'totalMatchesPlayed', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(serverId);
+
+      match /matches/{matchId} {
+        allow get: if isSignedIn() && isValidId(serverId) && isValidId(matchId);
+        allow list: if isSignedIn() && (
+          existing().isPublicMatch == true ||
+          existing().hostUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isVerifiedUser() &&
+          isValidId(serverId) &&
+          isValidId(matchId) &&
+          isValidMatchRecord(incoming(), serverId, matchId) &&
+          incoming().hostUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/servers/$(serverId));
+        allow update: if isAdmin() &&
+          isValidId(serverId) &&
+          isValidId(matchId) &&
+          isValidMatchRecord(incoming(), serverId, matchId) &&
+          incoming().matchId == existing().matchId &&
+          incoming().serverId == existing().serverId &&
+          incoming().hostUid == existing().hostUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isPublicMatch', 'winnerName']);
+        allow delete: if isVerifiedUser() && isValidId(serverId) && isValidId(matchId) && (isOwner(existing().hostUid) || isAdmin());
+      }
+
+      match /announcements/{announcementId} {
+        allow get: if isSignedIn() && isValidId(serverId) && isValidId(announcementId);
+        allow list: if isSignedIn() && (existing().isPublic == true || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(serverId) &&
+          isValidId(announcementId) &&
+          isValidServerAnnouncement(incoming(), serverId, announcementId) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/servers/$(serverId));
+        allow update: if isAdmin() &&
+          isValidId(serverId) &&
+          isValidId(announcementId) &&
+          isValidServerAnnouncement(incoming(), serverId, announcementId) &&
+          incoming().announcementId == existing().announcementId &&
+          incoming().serverId == existing().serverId &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['message', 'priority', 'isPublic']);
+        allow delete: if isAdmin() && isValidId(serverId) && isValidId(announcementId);
+      }
+    }
+
+    match /cloudFiles/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId) && (
+        existing().visibility == 'public' ||
+        existing().ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().visibility == 'public' ||
+        existing().ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(fileId) &&
+        isValidCloudFileMeta(incoming(), fileId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(fileId) &&
+        isValidCloudFileMeta(incoming(), fileId) &&
+        incoming().fileId == existing().fileId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().storageKind == existing().storageKind &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(existing().ownerUid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'folder', 'visibility', 'notes', 'sizeBytes', 'mimeType', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(fileId) && (isOwner(existing().ownerUid) || isAdmin());
+
+      match /payload/{partId} {
+        allow get: if isSignedIn() &&
+          isValidId(fileId) &&
+          isValidId(partId) &&
+          (
+            get(/databases/$(database)/documents/cloudFiles/$(fileId)).data.visibility == 'public' ||
+            get(/databases/$(database)/documents/cloudFiles/$(fileId)).data.ownerUid == request.auth.uid ||
+            isAdmin()
+          );
+        allow list: if false;
+        allow create: if isVerifiedUser() &&
+          isValidId(fileId) &&
+          isValidId(partId) &&
+          isValidCloudFilePayload(incoming(), fileId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          getAfter(/databases/$(database)/documents/cloudFiles/$(fileId)).data.ownerUid == request.auth.uid;
+        allow update: if isVerifiedUser() &&
+          isValidId(fileId) &&
+          isValidId(partId) &&
+          isValidCloudFilePayload(incoming(), fileId) &&
+          incoming().fileId == existing().fileId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(existing().ownerUid) &&
+              get(/databases/$(database)/documents/cloudFiles/$(fileId)).data.ownerUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(fileId) && isValidId(partId) && (
+          isOwner(existing().ownerUid) ||
+          get(/databases/$(database)/documents/cloudFiles/$(fileId)).data.ownerUid == request.auth.uid ||
+          isAdmin()
+        );
+      }
+    }
+  }
+}

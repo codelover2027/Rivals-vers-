@@ -1,0 +1,556 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted RBAC administrator grant record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"]
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "grantedAt"]
+    },
+    "PublicPlayerProfile": {
+      "title": "PublicPlayerProfile",
+      "description": "Public player arena profile, progression stats, and server roster data without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_ \\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin", "player"]
+        },
+        "avatarColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "headgear": {
+          "type": "string",
+          "enum": ["none", "headphones", "headband", "fedora", "crown", "helmet"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "level": {
+          "type": "integer"
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "kills": {
+          "type": "integer"
+        },
+        "studs": {
+          "type": "integer"
+        },
+        "rankPoints": {
+          "type": "integer"
+        },
+        "unlockedRankIndex": {
+          "type": "integer"
+        },
+        "elementalPower": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "isPowerLocked": {
+          "type": "boolean"
+        },
+        "serverRole": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "equippedBadgeId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "equippedBiome": {
+          "type": "string",
+          "enum": ["cyber", "lava", "frost", "desert", "training"]
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "isPublicProfile": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "role",
+        "avatarColor",
+        "headgear",
+        "title",
+        "level",
+        "xp",
+        "wins",
+        "kills",
+        "studs",
+        "rankPoints",
+        "unlockedRankIndex",
+        "isPowerLocked",
+        "equippedBiome",
+        "isPublicProfile",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivatePlayerSave": {
+      "title": "PrivatePlayerSave",
+      "description": "Isolated private player account PII, settings, badges, and daily challenge state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "unlockedBadges": {
+          "type": "array",
+          "description": "Bounded list of unlocked cosmetic badge IDs (max 16)."
+        },
+        "dailyChallengesDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "dailyRerollsUsed": {
+          "type": "integer"
+        },
+        "dailyChallenges": {
+          "type": "array",
+          "description": "Daily challenges active for the current date (max 3)."
+        },
+        "mobileMode": {
+          "type": "boolean"
+        },
+        "cameraMode": {
+          "type": "string",
+          "enum": ["fps", "tps"]
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "unlockedBadges",
+        "dailyChallengesDate",
+        "dailyRerollsUsed",
+        "dailyChallenges",
+        "mobileMode",
+        "cameraMode",
+        "muted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServerState": {
+      "title": "ServerState",
+      "description": "Persistent arena server database record and settings.",
+      "type": "object",
+      "properties": {
+        "serverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "motd": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "tickRate": {
+          "type": "integer"
+        },
+        "maxPlayers": {
+          "type": "integer"
+        },
+        "activeBiome": {
+          "type": "string",
+          "enum": ["cyber", "lava", "frost", "desert", "training"]
+        },
+        "activeMode": {
+          "type": "string",
+          "enum": ["1v1", "ffa", "extended", "training", "sandbox"]
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "totalMatchesPlayed": {
+          "type": "integer"
+        },
+        "isListed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "serverId",
+        "name",
+        "motd",
+        "tickRate",
+        "maxPlayers",
+        "activeBiome",
+        "activeMode",
+        "ownerUid",
+        "totalMatchesPlayed",
+        "isListed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed match summary stored under a server.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["1v1", "ffa", "extended", "training", "sandbox"]
+        },
+        "biome": {
+          "type": "string",
+          "enum": ["cyber", "lava", "frost", "desert", "training"]
+        },
+        "winnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "isVictory": {
+          "type": "boolean"
+        },
+        "playerScore": {
+          "type": "integer"
+        },
+        "rivalScore": {
+          "type": "integer"
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "combatantCount": {
+          "type": "integer"
+        },
+        "isPublicMatch": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "serverId",
+        "hostUid",
+        "hostName",
+        "mode",
+        "biome",
+        "winnerName",
+        "isVictory",
+        "playerScore",
+        "rivalScore",
+        "durationSec",
+        "combatantCount",
+        "isPublicMatch",
+        "createdAt"
+      ]
+    },
+    "ServerAnnouncement": {
+      "title": "ServerAnnouncement",
+      "description": "Persistent server broadcast posted by an admin or owner.",
+      "type": "object",
+      "properties": {
+        "announcementId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["normal", "event", "alert"]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "announcementId",
+        "serverId",
+        "authorUid",
+        "authorName",
+        "message",
+        "priority",
+        "isPublic",
+        "createdAt"
+      ]
+    },
+    "CloudFileMeta": {
+      "title": "CloudFileMeta",
+      "description": "Metadata index for a file stored in the Cloud File Vault.",
+      "type": "object",
+      "properties": {
+        "fileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "folder": {
+          "type": "string",
+          "enum": ["loadouts", "arenas", "replays", "media", "scripts", "general"]
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 96
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["private", "public"]
+        },
+        "storageKind": {
+          "type": "string",
+          "enum": ["firestore_text", "server_vault"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fileId",
+        "ownerUid",
+        "ownerName",
+        "name",
+        "folder",
+        "mimeType",
+        "sizeBytes",
+        "visibility",
+        "storageKind",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudFilePayload": {
+      "title": "CloudFilePayload",
+      "description": "Text/JSON/Config/Blueprint cloud file body stored separately from metadata.",
+      "type": "object",
+      "properties": {
+        "fileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 350000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["fileId", "ownerUid", "content", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator RBAC records."
+    },
+    "/players/{playerUid}": {
+      "schema": { "$ref": "#/entities/PublicPlayerProfile" },
+      "description": "Public player progression profiles and server leaderboard records."
+    },
+    "/players/{playerUid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivatePlayerSave" },
+      "description": "Private player PII, daily challenges, unlocked badges, and device settings."
+    },
+    "/servers/{serverId}": {
+      "schema": { "$ref": "#/entities/ServerState" },
+      "description": "Persistent arena server configuration and live status."
+    },
+    "/servers/{serverId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Persistent match history and scoreboards for a server."
+    },
+    "/servers/{serverId}/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/ServerAnnouncement" },
+      "description": "Persistent server broadcasts posted by admins/owners."
+    },
+    "/cloudFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/CloudFileMeta" },
+      "description": "Cloud File Vault metadata index with owner/public visibility control."
+    },
+    "/cloudFiles/{fileId}/payload/{partId}": {
+      "schema": { "$ref": "#/entities/CloudFilePayload" },
+      "description": "Stored text/JSON/blueprint payload linked to CloudFileMeta."
+    }
+  }
+}
